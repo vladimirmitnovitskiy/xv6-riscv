@@ -37,6 +37,8 @@ int             filewrite(struct file*, uint64, int n);
 
 void            memdevinit(void);
 
+void            rtcinit(void);
+
 // fs.c
 void            fsinit(int);
 int             dirlink(struct inode*, char*, uint);
