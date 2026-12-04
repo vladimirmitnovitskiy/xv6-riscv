@@ -36,10 +36,9 @@ main(void)
   if(stat("nullstat", &st) < 0){
     mknod("nullstat", MEMDEV, MEMDEV_NULLSTAT);
   }
-  // TODO(C): enable once RTCDEV/RTCDEV_RTC are defined in kernel/file.h
-  // if(stat("rtc", &st) < 0){
-  //   mknod("rtc", RTCDEV, RTCDEV_RTC);
-  // }
+  if(stat("rtc", &st) < 0){
+    mknod("rtc", RTCDEV, RTCDEV_RTC);
+  }
 
   for (;;) {
     printf("init: starting sh\n");
