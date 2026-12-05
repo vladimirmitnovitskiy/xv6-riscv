@@ -56,6 +56,7 @@ main(void)
   volatile int sum = 0;
   uint64 stack = PGROUNDDOWN((uint64)&lvar);
   int *harr;
+  int *marr;
 
   for (int i = 0; i < STACK_INTS; i++)
     sarr[i] = i;
@@ -73,6 +74,11 @@ main(void)
   stage("start");
   pages();
 
+  marr = malloc(HEAP_BYTES);
+  if (marr == 0) {
+    printf("malloc failed\n");
+    exit(1);
+  }
   harr = (int *)sbrk(HEAP_BYTES);
   if ((char *)harr == SBRK_ERROR) {
     printf("sbrk failed\n");
@@ -87,11 +93,16 @@ main(void)
     {"harr page 2  ", harr + 2 * PAGE_INTS, PGSIZE},
     {"harr p0 tail+p1 head", (char *)harr + PGSIZE - 8, 16},
     {"harr whole   ", harr, HEAP_BYTES},
+    {"marr page 0  ", marr, PGSIZE},
+    {"marr page 1  ", marr + PAGE_INTS, PGSIZE},
+    {"marr page 2  ", marr + 2 * PAGE_INTS, PGSIZE},
+    {"marr whole   ", marr, HEAP_BYTES},
   };
   int nobjs = sizeof(objs) / sizeof(objs[0]);
 
   stage("after sbrk (heap allocated)");
   where("harr (heap)", harr, HEAP_BYTES);
+  where("marr (malloc)", marr, HEAP_BYTES);
   pages();
   report(objs, nobjs);
 
@@ -110,16 +121,17 @@ main(void)
   pages();
   report(objs, nobjs);
 
-  stage("after read (gvar, lvar, sarr[5], harr page 1)");
-  sum = gvar + lvar + sarr[5] + harr[PAGE_INTS + 3];
+  stage("after read (gvar, lvar, sarr[5], harr page 1, marr page 1)");
+  sum = gvar + lvar + sarr[5] + harr[PAGE_INTS + 3] + marr[PAGE_INTS + 3];
   pages();
   report(objs, nobjs);
 
-  stage("after write (gvar, lvar, sarr[7], harr page 2)");
+  stage("after write (gvar, lvar, sarr[7], harr page 2, marr page 2)");
   gvar = sum;
   lvar = sum;
   sarr[7] = sum;
   harr[2 * PAGE_INTS + 1] = sum;
+  marr[2 * PAGE_INTS + 1] = sum;
   pages();
   report(objs, nobjs);
 
@@ -127,5 +139,7 @@ main(void)
   sbrk(-HEAP_BYTES);
   pages();
   printf("checkflags(old harr) = %d\n", checkflags(harr, HEAP_BYTES, PTE_A));
+  free(marr);
+  printf("checkflags(old marr) = %d\n", checkflags(marr, HEAP_BYTES, PTE_A));
   exit(0);
 }
