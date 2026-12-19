@@ -162,33 +162,34 @@ do_check(char *path, uint64 size, uint64 seed)
 }
 
 static int
-do_corrupt(char *path, uint64 off, int bit)
+do_corrupt(char *path, uint64 off, uint64 seed)
 {
-  unsigned char ob, nb;
+  struct stat st;
+  unsigned char exp, nb;
   int fd;
 
-  if ((fd = open(path, O_RDONLY)) < 0) {
+  if ((fd = open(path, O_RDWR)) < 0) {
     printf("bigfile: FAIL cannot open %s\n", path);
     return 1;
   }
-  if (skip(fd, off) < 0 || read(fd, &ob, 1) != 1) {
+  if (fstat(fd, &st) < 0 || off >= st.size) {
     printf("bigfile: FAIL offset %lu is beyond end of %s\n", off, path);
     close(fd);
     return 1;
   }
-  close(fd);
-  nb = ob ^ (1 << bit);
-  if ((fd = open(path, O_RDWR)) < 0) {
-    printf("bigfile: FAIL cannot open %s for writing\n", path);
-    return 1;
-  }
+  state = seed;
+  for (uint64 i = 0; i <= off / CHUNK; i++)
+    fill(want);
+  exp = ((unsigned char *)want)[off % CHUNK];
+  nb = exp ^ 0xff;
   if (skip(fd, off) < 0 || write(fd, &nb, 1) != 1) {
     printf("bigfile: FAIL write error at offset %lu\n", off);
     close(fd);
     return 1;
   }
   close(fd);
-  printf("bigfile: OK corrupted %s at offset %lu: 0x%x -> 0x%x\n", path, off, ob, nb);
+  printf("bigfile: OK corrupted %s at offset %lu: expected 0x%x, wrote 0x%x\n",
+         path, off, exp, nb);
   return 0;
 }
 
@@ -197,7 +198,7 @@ usage(void)
 {
   fprintf(2, "usage: bigfile create <file> <size> <seed>\n"
              "       bigfile check <file> <size> <seed>\n"
-             "       bigfile corrupt <file> <offset> <bit>\n");
+             "       bigfile corrupt <file> <offset> <seed>\n");
   exit(2);
 }
 
@@ -214,8 +215,8 @@ main(int argc, char *argv[])
   if (strcmp(argv[1], "check") == 0 && argc == 5 &&
       parsenum(argv[3], &a) == 0 && parsenum(argv[4], &b) == 0)
     exit(do_check(argv[2], a, b));
-  if (strcmp(argv[1], "corrupt") == 0 && argc == 5 && parsenum(argv[3], &a) == 0 &&
-      parsenum(argv[4], &b) == 0 && b < 8)
+  if (strcmp(argv[1], "corrupt") == 0 && argc == 5 &&
+      parsenum(argv[3], &a) == 0 && parsenum(argv[4], &b) == 0)
     exit(do_corrupt(argv[2], a, b));
   usage();
 }
